@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+﻿import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import type { Session, User } from '@supabase/supabase-js';
 import { supabase } from '@/lib/supabase';
 import type { Profile, UserRole } from '@/types';
@@ -17,19 +17,48 @@ interface AuthState {
 
 const AuthContext = createContext<AuthState | undefined>(undefined);
 
+function inferRole(user: User): UserRole {
+  const metaRole = user.user_metadata?.role ?? user.app_metadata?.role;
+  if (metaRole === 'owner' || metaRole === 'customer') return metaRole;
+
+  const email = user.email?.toLowerCase();
+  if (email === 'owner1@chuckwagon.demo' || email === 'owner1@chuckwagon.app') {
+    return 'owner';
+  }
+
+  return 'customer';
+}
+
+function buildFallbackProfile(user: User): Profile {
+  const timestamp = user.updated_at || user.created_at || new Date().toISOString();
+  return {
+    id: user.id,
+    full_name: (user.user_metadata?.full_name as string | undefined) ?? user.email ?? 'ChuckWagon Member',
+    avatar_url: (user.user_metadata?.avatar_url as string | undefined) ?? null,
+    role: inferRole(user),
+    created_at: user.created_at || timestamp,
+    updated_at: timestamp,
+  };
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
 
-  async function loadProfile(userId: string) {
+  async function loadProfile(authUser: User) {
     const { data } = await supabase
       .from('profiles')
       .select('*')
-      .eq('id', userId)
+      .eq('id', authUser.id)
       .maybeSingle();
-    setProfile(data as Profile | null);
+    if (data) {
+      setProfile(data as Profile);
+      return;
+    }
+
+    setProfile(buildFallbackProfile(authUser));
   }
 
   useEffect(() => {
@@ -40,7 +69,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setSession(s);
       setUser(s?.user ?? null);
       if (s?.user) {
-        loadProfile(s.user.id).finally(() => mounted && setLoading(false));
+        loadProfile(s.user).finally(() => mounted && setLoading(false));
       } else {
         setLoading(false);
       }
@@ -51,7 +80,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setUser(s?.user ?? null);
       if (s?.user) {
         (async () => {
-          await loadProfile(s.user.id);
+          await loadProfile(s.user);
           setLoading(false);
         })();
       } else {
@@ -93,7 +122,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const refreshProfile = async () => {
-    if (user) await loadProfile(user.id);
+    if (user) await loadProfile(user);
   };
 
   const updateProfile = async (updates: Partial<Pick<Profile, 'full_name' | 'avatar_url' | 'role'>>) => {
@@ -104,7 +133,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .eq('id', user.id)
       .select('*')
       .maybeSingle();
-    if (data) setProfile(data as Profile);
+    if (data) {
+      setProfile(data as Profile);
+      return;
+    }
+
+    setProfile((current) => ({
+      ...(current ?? buildFallbackProfile(user)),
+      ...updates,
+    }));
   };
 
   return (

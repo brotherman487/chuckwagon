@@ -91,7 +91,7 @@ export function OwnerDashboard() {
                     </div>
                     <div className="min-w-0">
                       <p className="font-semibold text-sm text-ink-900 truncate">{t.name}</p>
-                      <p className="text-xs text-ink-500">{t.cuisine_type} · {t.city}</p>
+                      <p className="text-xs text-ink-500">{t.cuisine_type} - {t.city}</p>
                     </div>
                   </div>
                 </button>
@@ -168,8 +168,8 @@ function OverviewTab({ truck, onEdit }: { truck: FoodTruck; onEdit: () => void }
         <Stat label="Price" value={'$'.repeat(truck.price_range)} icon={Utensils} />
       </div>
       <div className="mt-4 pt-4 border-t border-ink-100 flex flex-wrap gap-4 text-sm text-ink-500">
-        <span><strong className="text-ink-700">Cuisine:</strong> {truck.cuisine_type || '—'}</span>
-        <span><strong className="text-ink-700">City:</strong> {truck.city || '—'}, {truck.state || '—'}</span>
+        <span><strong className="text-ink-700">Cuisine:</strong> {truck.cuisine_type || '-'}</span>
+        <span><strong className="text-ink-700">City:</strong> {truck.city || '-'}, {truck.state || '-'}</span>
         {truck.phone && <span><strong className="text-ink-700">Phone:</strong> {truck.phone}</span>}
       </div>
       <div className="mt-4 pt-4 border-t border-ink-100">
@@ -241,7 +241,7 @@ function MenuTab({ truck }: { truck: FoodTruck }) {
               )}
               <div className="flex-1 min-w-0">
                 <p className="font-semibold text-ink-900">{item.name}</p>
-                <p className="text-sm text-ink-500">{item.category} · ${item.price.toFixed(2)}</p>
+                <p className="text-sm text-ink-500">{item.category} - ${item.price.toFixed(2)}</p>
               </div>
               <button
                 onClick={() => toggleAvailability(item)}
@@ -331,7 +331,7 @@ function LocationsTab({ truck }: { truck: FoodTruck }) {
                 <p className="font-semibold text-ink-900 text-sm">{loc.address || 'Location'}</p>
                 <p className="text-sm text-ink-500">
                   {loc.city}, {loc.state}
-                  {loc.day_of_week !== null && ` · ${DAYS_OF_WEEK[loc.day_of_week]}`}
+                  {loc.day_of_week !== null && ` - ${DAYS_OF_WEEK[loc.day_of_week]}`}
                 </p>
               </div>
               <button
@@ -370,8 +370,6 @@ function TruckFormModal({ truck, onClose, onSaved }: { truck: FoodTruck | null; 
     description: truck?.description || '',
     cuisine_type: truck?.cuisine_type || CUISINES[0],
     price_range: truck?.price_range ?? 2,
-    image_url: truck?.image_url || '',
-    cover_url: truck?.cover_url || '',
     phone: truck?.phone || '',
     website: truck?.website || '',
     city: truck?.city || '',
@@ -389,8 +387,15 @@ function TruckFormModal({ truck, onClose, onSaved }: { truck: FoodTruck | null; 
 
     const payload = {
       owner_id: user.id,
-      ...form,
+      name: form.name,
+      description: form.description,
+      cuisine_type: form.cuisine_type,
       price_range: Number(form.price_range),
+      phone: form.phone,
+      website: form.website,
+      city: form.city,
+      state: form.state,
+      zip: form.zip,
     };
 
     let result;
@@ -426,8 +431,13 @@ function TruckFormModal({ truck, onClose, onSaved }: { truck: FoodTruck | null; 
           <textarea className="input resize-none" rows={3} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
         </Field>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <Field label="Price range (1-4)">
-            <input type="number" min={1} max={4} className="input" value={form.price_range} onChange={(e) => setForm({ ...form, price_range: Number(e.target.value) })} />
+          <Field label="Price range">
+            <select className="input" value={form.price_range} onChange={(e) => setForm({ ...form, price_range: Number(e.target.value) })}>
+              <option value={1}>0 - 25</option>
+              <option value={2}>25 - 50</option>
+              <option value={3}>50 - 100</option>
+              <option value={4}>100+</option>
+            </select>
           </Field>
           <Field label="Phone">
             <input className="input" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
@@ -442,20 +452,12 @@ function TruckFormModal({ truck, onClose, onSaved }: { truck: FoodTruck | null; 
           </Field>
           <Field label="State">
             <select className="input" value={form.state} onChange={(e) => setForm({ ...form, state: e.target.value })}>
-              <option value="">—</option>
+              <option value="">Select state</option>
               {US_STATES.map((s) => <option key={s} value={s}>{s}</option>)}
             </select>
           </Field>
           <Field label="ZIP">
             <input className="input" value={form.zip} onChange={(e) => setForm({ ...form, zip: e.target.value })} />
-          </Field>
-        </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <Field label="Image URL">
-            <input className="input" value={form.image_url} onChange={(e) => setForm({ ...form, image_url: e.target.value })} placeholder="https://..." />
-          </Field>
-          <Field label="Cover image URL">
-            <input className="input" value={form.cover_url} onChange={(e) => setForm({ ...form, cover_url: e.target.value })} placeholder="https://..." />
           </Field>
         </div>
         <div className="flex gap-3 pt-2">
@@ -507,19 +509,6 @@ function MenuItemModal({ truckId, item, onClose, onSaved }: { truckId: string; i
           <Field label="Category">
             <input className="input" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} />
           </Field>
-        </div>
-        <Field label="Image URL">
-          <input className="input" value={form.image_url} onChange={(e) => setForm({ ...form, image_url: e.target.value })} placeholder="https://..." />
-        </Field>
-        <label className="flex items-center gap-2 text-sm text-ink-700">
-          <input type="checkbox" checked={form.is_available} onChange={(e) => setForm({ ...form, is_available: e.target.checked })} className="rounded" />
-          Available
-        </label>
-        <div className="flex gap-3 pt-2">
-          <button type="button" onClick={onClose} className="btn-secondary flex-1">Cancel</button>
-          <button type="submit" disabled={saving} className="btn-primary flex-1">
-            {saving ? <Loader2 size={18} className="animate-spin" /> : item ? 'Save' : 'Add item'}
-          </button>
         </div>
       </form>
     </Modal>
@@ -577,7 +566,7 @@ function LocationModal({ truckId, location, onClose, onSaved }: { truckId: strin
           </Field>
           <Field label="State">
             <select className="input" value={form.state} onChange={(e) => setForm({ ...form, state: e.target.value })}>
-              <option value="">—</option>
+              <option value="">Select state</option>
               {US_STATES.map((s) => <option key={s} value={s}>{s}</option>)}
             </select>
           </Field>
@@ -629,3 +618,4 @@ function Field({ label, required, children }: { label: string; required?: boolea
     </div>
   );
 }
+

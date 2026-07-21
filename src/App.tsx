@@ -1,4 +1,5 @@
 import { BrowserRouter, Route, Routes } from 'react-router-dom';
+import { isSupabaseConfigured } from '@/lib/supabase';
 import { AuthProvider } from '@/context/AuthContext';
 import { ToastProvider } from '@/components/ui/Toast';
 import { ScrollToTop } from '@/components/ui/ScrollToTop';
@@ -14,8 +15,13 @@ import { FavoritesPage } from '@/pages/FavoritesPage';
 import { ProfilePage } from '@/pages/ProfilePage';
 import { OwnerDashboard } from '@/pages/dashboard/OwnerDashboard';
 import { NotFoundPage } from '@/pages/NotFoundPage';
+import { SetupPage } from '@/pages/SetupPage';
 
 function App() {
+  if (!isSupabaseConfigured) {
+    return <SetupPage />;
+  }
+
   return (
     <AuthProvider>
       <ToastProvider>
